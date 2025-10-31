@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClosetX - Your AI Wardrobe Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Inter Font */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #111827; /* bg-gray-900 */
+        }
+        /* Helper class to hide pages */
+        .page-hidden {
+            display: none !important;
+        }
+
+        /* Swiper Card Styles */
+        .swiper-card {
+            touch-action: none; /* Prevent browser from handling touch events (like scrolling) */
+            transition: transform 0.3s ease, opacity 0.3s ease;
+            cursor: grab;
+        }
+        .swiper-card.dragging {
+            cursor: grabbing;
+            transition: none; /* No transition while dragging */
+        }
+        .swiper-card-like {
+            border: 4px solid #22c55e; /* green-500 */
+            transform: rotate(10deg);
+        }
+        .swiper-card-nope {
+            border: 4px solid #ef4444; /* red-500 */
+            transform: rotate(-10deg);
+        }
+        
+        /* Modal Styles */
+        .modal {
+            transition: opacity 0.25s ease;
+        }
+        .modal-content {
+            transition: transform 0.25s ease;
+        }
+
+        /* Razorpay Loader */
+        .razorpay-loader {
+            border: 4px solid #f3f3f3; /* Light grey */
+            border-top: 4px solid #2563eb; /* Blue-600 */
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Razorpay Checkmark */
+        .checkmark-circle {
+            width: 70px;
+            height: 70px;
+            position: relative;
+            border-radius: 50%;
+            display: inline-block;
+            background-color: #22c55e; /* green-500 */
+        }
+        .checkmark-circle::after {
+            content: '';
+            display: block;
+            width: 15px;
+            height: 30px;
+            border: solid white;
+            border-width: 0 6px 6px 0;
+            transform: rotate(45deg);
+            position: absolute;
+            left: 25px;
+            top: 15px;
+        }
+    </style>
+</head>
+<body class="h-full bg-gray-900 text-gray-100 flex flex-col">
+
+    <!-- This container holds the main app -->
+    <div id="main-app-container" class="flex-grow">
+        <!-- Header -->
+        <header class="bg-black/30 border-b border-gray-700 sticky top-0 z-40">
+            <nav class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between items-center h-16">
+                    <!-- Logo -->
+                    <div class="flex-shrink-0 flex items-center">
+                        <a href="#" class="nav-link" data-page="1">
+                            <h1 class="text-2xl font-bold text-yellow-400">ClosetX</h1>
+                        </a>
+                    </div>
+                    <!-- Navigation Links (Desktop) -->
+                    <div class="hidden sm:ml-6 sm:flex sm:space-x-8">
+                        <a href="#" class="nav-link border-b-2 border-transparent text-gray-300 hover:border-gray-300 hover:text-white inline-flex items-center px-1 pt-1 text-sm font-medium" data-page="1">Home</a>
+                        <a href="#" class="nav-link border-b-2 border-transparent text-gray-300 hover:border-gray-300 hover:text-white inline-flex items-center px-1 pt-1 text-sm font-medium" data-page="2">My Closet</a>
+                        <a href="#" class="nav-link border-b-2 border-transparent text-gray-300 hover:border-gray-300 hover:text-white inline-flex items-center px-1 pt-1 text-sm font-medium" data-page="3">Get Outfits</a>
+                        <a href="#" class="nav-link border-b-2 border-transparent text-gray-300 hover:border-gray-300 hover:text-white inline-flex items-center px-1 pt-1 text-sm font-medium" data-page="4">Recommendations</a>
+                        <a href="#" class="nav-link border-b-2 border-transparent text-yellow-400 hover:border-yellow-300 hover:text-yellow-300 inline-flex items-center px-1 pt-1 text-sm font-medium" data-page="5">Premium</a>
+                    </div>
+                    <!-- Mobile Menu Button -->
+                    <div class="-mr-2 flex items-center sm:hidden">
+                        <button type="button" id="mobile-menu-button" class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400" aria-controls="mobile-menu" aria-expanded="false">
+                            <span class="sr-only">Open main menu</span>
+                            <!-- Icon when menu is closed -->
+                            <svg id="menu-icon-closed" class="block h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                            </svg>
+                            <!-- Icon when menu is open -->
+                            <svg id="menu-icon-open" class="hidden h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- Mobile menu, show/hide based on menu state. -->
+            <div class="sm:hidden page-hidden" id="mobile-menu">
+                <div class="pt-2 pb-3 space-y-1">
+                    <a href="#" class="nav-link block pl-3 pr-4 py-2 border-l-4 border-transparent text-base font-medium text-gray-300 hover:bg-gray-700 hover:border-gray-300 hover:text-white" data-page="1">Home</a>
+                    <a href="#" class="nav-link block pl-3 pr-4 py-2 border-l-4 border-transparent text-base font-medium text-gray-300 hover:bg-gray-700 hover:border-gray-300 hover:text-white" data-page="2">My Closet</a>
+                    <a href="#" class="nav-link block pl-3 pr-4 py-2 border-l-4 border-transparent text-base font-medium text-gray-300 hover:bg-gray-700 hover:border-gray-300 hover:text-white" data-page="3">Get Outfits</a>
+                    <a href="#" class="nav-link block pl-3 pr-4 py-2 border-l-4 border-transparent text-base font-medium text-gray-300 hover:bg-gray-700 hover:border-gray-300 hover:text-white" data-page="4">Recommendations</a>
+                    <a href="#" class="nav-link block pl-3 pr-4 py-2 border-l-4 border-yellow-400 text-base font-medium text-yellow-400 hover:bg-gray-700 hover:text-yellow-300" data-page="5">Premium</a>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main>
+            <!-- === PAGE 1: HOME === -->
+            <div id="page-1" class="page-content max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <div class="text-center">
+                    <h2 class="text-4xl font-extrabold text-white sm:text-5xl md:text-6xl">
+                        Your Closet, <span class="text-yellow-400">Reimagined.</span>
+                    </h2>
+                    <p class="mt-4 max-w-md mx-auto text-lg text-gray-300 sm:text-xl md:mt-5 md:max-w-3xl">
+                        Stop guessing. Start knowing. ClosetX is your personal AI stylist that builds outfits from the clothes you already own.
+                    </p>
+                    <div class="mt-8 flex justify-center space-x-4">
+                        <button type="button" class="nav-link inline-flex items-center px-8 py-3 border border-transparent text-base font-medium rounded-full shadow-lg text-black bg-yellow-400 hover:bg-yellow-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500" data-page="2">
+                            Start Your Closet
+                        </button>
+                        <button type="button" class="nav-link inline-flex items-center px-8 py-3 border border-yellow-400 text-base font-medium rounded-full shadow-lg text-yellow-400 bg-gray-800 hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500" data-page="5">
+                            See Premium Plans
+                        </button>
+                    </div>
+                </div>
+
+                <div class="mt-20">
+                    <h3 class="text-3xl font-bold text-white text-center mb-12">How It Works</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                        <!-- Step 1 -->
+                        <div class="bg-gray-800 rounded-xl shadow-2xl p-6 text-center">
+                            <div class="flex items-center justify-center h-12 w-12 rounded-full bg-yellow-400 text-black font-bold text-2xl mx-auto mb-4">1</div>
+                            <h4 class="text-xl font-semibold text-white mb-2">Upload Your Closet</h4>
+                            <p class="text-gray-400">Snap photos of your clothes. Our AI (a premium feature) can even analyze them and fill in the details for you.</p>
+                        </div>
+                        <!-- Step 2 -->
+                        <div class="bg-gray-800 rounded-xl shadow-2xl p-6 text-center">
+                            <div class="flex items-center justify-center h-12 w-12 rounded-full bg-yellow-400 text-black font-bold text-2xl mx-auto mb-4">2</div>
+                            <h4 class="text-xl font-semibold text-white mb-2">Swipe for Style</h4>
+                            <p class="text-gray-400">Like a dating app for fashion. Swipe left or right on outfit ideas, and our AI learns your unique style.</p>
+                        </div>
+                        <!-- Step 3 -->
+                        <div class="bg-gray-800 rounded-xl shadow-2xl p-6 text-center">
+                            <div class="flex items-center justify-center h-12 w-12 rounded-full bg-yellow-400 text-black font-bold text-2xl mx-auto mb-4">3</div>
+                            <h4 class="text-xl font-semibold text-white mb-2">Get Recommendations</h4>
+                            <p class="text-gray-400">Discover items that complete your wardrobe, with links to stores near you and online, all based on your closet and likes.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- === PAGE 2: MY CLOSET === -->
+            <div id="page-2" class="page-content page-hidden max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <h2 class="text-3xl font-bold text-white mb-8">My Closet</h2>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <!-- Left Column: Upload Form -->
+                    <div class="lg:col-span-1">
+                        <form id="add-closet-item-form" class="bg-gray-800 rounded-xl shadow-2xl p-6 space-y-4">
+                            <h3 class="text-xl font-semibold text-white">Upload New Item</h3>
+                            
+                            <!-- Mock File Upload -->
+                            <div>
+                                <label class="block text-sm font-medium text-gray-300 mb-1">Upload Photo</label>
+                                <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-600 border-dashed rounded-md">
+                                    <div class="space-y-1 text-center">
+                                        <svg class="mx-auto h-12 w-12 text-gray-500" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                                            <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                        <div class="flex text-sm text-gray-400">
+                                            <p class="pl-1">Click to upload a mock photo</p>
+                                        </div>
+                                        <p class="text-xs text-gray-500">PNG, JPG, GIF up to 10MB</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- AI Analyze Button with Paywall -->
+                            <div class="relative"> <!-- Wrapper for paywall -->
+                                <button type="button" id="ai-analyze-btn" class="w-full flex justify-center items-center px-4 py-2 border border-yellow-400 text-sm font-medium rounded-full text-yellow-400 bg-gray-800 hover:bg-gray-700" disabled>
+                                    <svg class="w-5 h-5 mr-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                      <path fill-rule="evenodd" d="M10 3a1 1 0 00-1 1v1.3a6.953 6.953 0 00-4.5 4.5V13a1 1 0 001 1h.5a1 1 0 001-1v-.65a4.953 4.953 0 013-4.65V17a1 1 0 102 0V7.7a4.953 4.953 0 013 4.65V13a1 1 0 001 1h.5a1 1 0 001-1v-3.2a6.953 6.953 0 00-4.5-4.5V4a1 1 0 00-1-1zm0 4a3 3 0 100 6 3 3 0 000-6z" clip-rule="evenodd" />
+                                    </svg>
+                                    ✨ Analyze Image with AI
+                                </button>
+                                <!-- PAYWALL OVERLAY -->
+                                <div id="ai-analyze-paywall" class="paywall-overlay nav-link absolute inset-0 bg-black/70 rounded-full flex items-center justify-center cursor-pointer" data-page="5">
+                                    <svg class="w-5 h-5 text-yellow-400 mr-2" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clip-rule="evenodd"></path></svg>
+                                    <span class="text-sm font-semibold text-yellow-400">Unlock Premium</span>
+                                </div>
+                            </div>
+
+                            <!-- NEW: Item Type -->
+                            <div>
+                                <label for="closet-item-type" class="block text-sm font-medium text-gray-300">Item Type</label>
+                                <select name="closet-item-type" id="closet-item-type" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-yellow-400 focus:border-yellow-400 sm:text-sm">
+                                    <option value="clothing">Clothing</option>
+                                    <option value="accessory">Accessory (Premium ✨)</option>
+                                </select>
+                                <p id="accessory-paywall-msg" class="page-hidden text-xs text-yellow-400 mt-1">
+                                    Please <a href="#" class="nav-link underline" data-page="5">upgrade to Premium</a> to add accessories.
+                                </p>
+                            </div>
+
+                            <!-- Manual Fields -->
+                            <div>
+                                <label for="closet-item-name" class="block text-sm font-medium text-gray-300">Item Name</label>
+                                <input type="text" name="closet-item-name" id="closet-item-name" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-yellow-400 focus:border-yellow-400 sm:text-sm">
+                            </div>
+                            <div>
+                                <label for="closet-item-brand" class="block text-sm font-medium text-gray-300">Brand</label>
+                                <input type="text" name="closet-item-brand" id="closet-item-brand" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-yellow-400 focus:border-yellow-400 sm:text-sm">
+                            </div>
+                            <div>
+                                <label for="closet-item-desc" class="block text-sm font-medium text-gray-300">Description</label>
+                                <textarea name="closet-item-desc" id="closet-item-desc" rows="3" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-yellow-400 focus:border-yellow-400 sm:text-sm"></textarea>
+                            </div>
+
+                            <button type="submit" id="add-item-submit-btn" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-full shadow-sm text-sm font-medium text-black bg-yellow-400 hover:bg-yellow-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-800 focus:ring-yellow-500">
+                                Add Item to Closet
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Right Column: Closet Grid -->
+                    <div class="lg:col-span-2">
+                        <h3 class="text-xl font-semibold text-white mb-4">Your Items</h3>
+                        
+                        <!-- NEW BUTTON -->
+                        <button type="button" class="nav-link w-full mb-4 flex justify-center py-2 px-4 border border-yellow-400 rounded-full shadow-sm text-sm font-medium text-yellow-400 hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-800 focus:ring-yellow-500" data-page="3">
+                            Find Outfits With These Items
+                        </button>
+
+                        <div id="closet-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                            <!-- Mock Item 1 -->
+                            <div class="bg-gray-800 rounded-xl shadow-lg overflow-hidden flex flex-col">
+                                <div class="w-full h-40 bg-gray-700 flex items-center justify-center text-gray-500">
+                                    <svg class="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                </div>
+                                <div class="p-3">
+                                    <h5 class="text-sm font-bold text-white truncate">Blue Denim Jeans</h5>
+                                    <p class="text-xs text-gray-400">Levi's</p>
+                                </div>
+                            </div>
+                            <!-- Mock Item 2 -->
+                            <div class="bg-gray-800 rounded-xl shadow-lg overflow-hidden flex flex-col">
+                                <div class="w-full h-40 bg-gray-700 flex items-center justify-center text-gray-500">
+                                    <svg class="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                </div>
+                                <div class="p-3">
+                                    <h5 class="text-sm font-bold text-white truncate">White T-Shirt</h5>
+                                    <p class="text-xs text-gray-400">H&M</p>
+                                </div>
+                            </div>
+                            <!-- Mock Item 3 -->
+                            <div class="bg-gray-800 rounded-xl shadow-lg overflow-hidden flex flex-col">
+                                <div class="w-full h-40 bg-gray-700 flex items-center justify-center text-gray-500">
+                                    <svg class="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                </div>
+                                <div class="p-3">
+                                    <h5 class="text-sm font-bold text-white truncate">Black Bomber</h5>
+                                    <p class="text-xs text-gray-400">Zara</p>
+                                </div>
+                            </div>
+                            <!-- New items will be added here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- === PAGE 3: GET OUTFITS (SWIPER) === -->
+            <div id="page-3" class="page-content page-hidden max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <div class="max-w-md mx-auto">
+                    <h2 class="text-3xl font-bold text-white text-center">Find Your Style</h2>
+                    <p class="text-center text-gray-400 text-sm mb-4">Style inspiration sourced from Pinterest.</p>
+                    <p id="swiper-toast" class="text-center text-green-400 text-sm mb-4 page-hidden"></p> <!-- NEW: Toast -->
+                    
+                    <!-- Card Stack -->
+                    <div id="swiper-stack" class="relative w-full h-[500px] flex items-center justify-center">
+                        <!-- Cards will be injected here by JS -->
+                    </div>
+
+                    <!-- Swipe Buttons -->
+                    <div class="flex justify-center space-x-8 mt-6">
+                        <button id="nope-btn" class="flex items-center justify-center w-16 h-16 rounded-full bg-gray-800 text-red-500 shadow-xl transform transition hover:scale-110">
+                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                        <button id="like-btn" class="flex items-center justify-center w-20 h-20 rounded-full bg-yellow-400 text-black shadow-2xl transform transition hover:scale-110">
+                            <svg class="w-10 h-10" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clip-rule="evenodd"></path></svg>
+                        </button>
+                    </div>
+
+                    <!-- Recommendations Button -->
+                    <div class="mt-12 text-center">
+                        <button type="button" class="nav-link inline-flex items-center px-8 py-3 border border-yellow-400 text-base font-medium rounded-full shadow-lg text-yellow-400 bg-gray-800 hover:bg-gray-700" data-page="4">
+                            See My Recommendations
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- === PAGE 4: RECOMMENDATIONS === -->
+            <div id="page-4" class="page-content page-hidden max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <div class="flex justify-between items-center mb-8 flex-wrap gap-4">
+                    <h2 class="text-3xl font-bold text-white">Your Recommendations</h2>
+                    <div class="flex gap-4 items-center flex-wrap">
+                        <!-- AI Shopping Advisor -->
+                        <div class="relative"> <!-- Wrapper for paywall -->
+                            <button type="button" id="ai-advisor-btn" class="flex-shrink-0 flex items-center px-4 py-2 border border-yellow-400 text-sm font-medium rounded-full text-yellow-400 bg-gray-800 hover:bg-gray-700" disabled>
+                               ✨ Get Personalized Shopping Advice
+                            </button>
+                            <!-- PAYWALL OVERLAY -->
+                            <div id="ai-advisor-paywall" class="paywall-overlay nav-link absolute inset-0 bg-black/70 rounded-full flex items-center justify-center cursor-pointer" data-page="5">
+                                 <svg class="w-5 h-5 text-yellow-400 mr-2" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clip-rule="evenodd"></path></svg>
+                                 <span class="text-sm font-semibold text-yellow-400">Unlock</span>
+                            </div>
+                        </div>
+                        <!-- NEW: Wrapper for distance paywall -->
+                        <div class="relative">
+                            <!-- Distance Slider -->
+                            <div class="flex items-center gap-2">
+                                <label for="distance-slider" class="text-sm text-gray-300">Distance:</label>
+                                <input id="distance-slider" type="range" min="2" max="10" value="10" step="1" class="w-24 h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
+                                <span id="distance-label" class="text-sm font-medium text-yellow-400 w-10">10km+</span>
+                            </div>
+                            <!-- NEW: PAYWALL OVERLAY for Distance -->
+                            <div id="distance-paywall" class="paywall-overlay nav-link absolute inset-0 bg-black/70 rounded-lg flex items-center justify-center cursor-pointer" data-page="5" style="z-index: 21;">
+                                <svg class="w-5 h-5 text-yellow-400 mr-2" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clip-rule="evenodd"></path></svg>
+                                <span class="text-sm font-semibold text-yellow-400">Unlock Premium</span>
+                            </div>
+                        </div>
+                        <select id="sort-recs" class="bg-gray-800 border border-gray-600 text-white text-sm rounded-lg focus:ring-yellow-400 focus:border-yellow-400 block p-2.5">
+                            <option selected>Sort by Type</option>
+                            <option value="tops">Tops</option>
+                            <option value="bottoms">Bottoms</option>
+                            <option value="shoes">Shoes</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Recommendations Grid -->
+                <div id="recommendations-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Rec 1 -->
+                    <div class="recommendation-card bg-gray-800 rounded-xl shadow-lg overflow-hidden flex flex-col" data-type="tops" data-store-type="brick" data-distance="5">
+                        <div class="w-full h-56 bg-gray-700 flex items-center justify-center text-gray-500">
+                            <!-- Mock Image -->
+                            <svg class="w-20 h-20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        </div>
+                        <div class="p-4 flex flex-col flex-grow">
+                            <span class="text-xs font-semibold text-yellow-400 mb-1">Based on your 'Likes'</span>
+                            <h4 class="text-lg font-bold text-white mb-2">Polo T-Shirt</h4>
+                            <p class="text-sm text-gray-400 mb-4 flex-grow">
+                                <span class="font-semibold">Store:</span> Flying Machine, DLF Mall of Noida (5km)
+                            </p>
+                            <button class="w-full mt-auto px-4 py-2 bg-gray-700 text-white text-sm font-bold rounded-full hover:bg-gray-600 transition">
+                                View Item (Mock)
+                            </button>
+                        </div>
+                    </div>
+                    <!-- Rec 2 -->
+                    <div class="recommendation-card bg-gray-800 rounded-xl shadow-lg overflow-hidden flex flex-col" data-type="shoes" data-store-type="online" data-distance="999">
+                        <div class="w-full h-56 bg-gray-700 flex items-center justify-center text-gray-500">
+                            <!-- Mock Image -->
+                            <svg class="w-20 h-20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        </div>
+                        <div class="p-4 flex flex-col flex-grow">
+                            <span class="text-xs font-semibold text-yellow-400 mb-1">Pairs with: Your Levi's Jeans</span>
+                            <h4 class="text-lg font-bold text-white mb-2">Comet White Sneakers</h4>
+                            <p class="text-sm text-gray-400 mb-4 flex-grow">
+                                <span class="font-semibold">Store:</span> Online at Comet
+                            </p>
+                            <button class="w-full mt-auto px-4 py-2 bg-gray-700 text-white text-sm font-bold rounded-full hover:bg-gray-600 transition">
+                                View Item (Mock)
+                            </button>
+                        </div>
+                    </div>
+                    <!-- Rec 3 -->
+                    <div class="recommendation-card bg-gray-800 rounded-xl shadow-lg overflow-hidden flex flex-col" data-type="tops" data-store-type="brick" data-distance="9">
+                        <div class="w-full h-56 bg-gray-700 flex items-center justify-center text-gray-500">
+                            <!-- Mock Image -->
+                            <svg class="w-20 h-20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        </div>
+                        <div class="p-4 flex flex-col flex-grow">
+                            <span class="text-xs font-semibold text-yellow-400 mb-1">Based on your 'Likes'</span>
+                            <h4 class="text-lg font-bold text-white mb-2">Olive Utility Shirt</h4>
+                            <p class="text-sm text-gray-400 mb-4 flex-grow">
+                                <span class="font-semibold">Store:</span> Uniqlo, Ambience Mall (9km)
+                            </p>
+                            <button class="w-full mt-auto px-4 py-2 bg-gray-700 text-white text-sm font-bold rounded-full hover:bg-gray-600 transition">
+                                View Item (Mock)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- === PAGE 5: PREMIUM === -->
+            <div id="page-5" class="page-content page-hidden max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <h2 class="text-3xl font-bold text-white text-center mb-4">Find Your Perfect Plan</h2>
+                <p class="text-center text-gray-300 text-lg mb-10">Go Premium to unlock the full power of your personal AI stylist.</p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
+                    <!-- Free Plan -->
+                    <div class="bg-gray-800 rounded-xl shadow-2xl p-8 flex flex-col">
+                        <h3 class="text-2xl font-semibold text-white">Free</h3>
+                        <p class="text-gray-400 mt-2 mb-6">The essentials to get started.</p>
+                        <p class="text-4xl font-extrabold text-white mb-6">₹0<span class="text-lg font-normal text-gray-400">/mo</span></p>
+                        
+                        <ul class="space-y-3 text-gray-300 mb-8 flex-grow">
+                            <li class="flex items-center">
+                                <svg class="w-5 h-5 text-green-500 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                                Limited closet items
+                            </li>
+                            <li class="flex items-center">
+                                <svg class="w-5 h-5 text-green-500 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                                Basic outfit suggestions
+                            </li>
+                            <li class="flex items-center">
+                                <svg class="w-5 h-5 text-green-500 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                                Standard recommendations
+                            </li>
+                        </ul>
+                        <button type="button" class="w-full mt-auto py-2 px-4 border border-yellow-400 rounded-full shadow-sm text-sm font-medium text-yellow-400 bg-gray-800 hover:bg-gray-700">
+                            You are on this plan
+                        </button>
+                    </div>
+
+                    <!-- Premium Plan -->
+                    <div class="bg-yellow-400 rounded-xl shadow-2xl p-8 flex flex-col text-black">
+                        <h3 class="text-2xl font-semibold">Premium</h3>
+                        <p class="text-gray-700 mt-2 mb-6">Unlock your personal AI stylist.</p>
+                        <p class="text-4xl font-extrabold mb-6">₹100<span class="text-lg font-normal text-gray-700">/mo</span></p>
+                        
+                        <ul class="space-y-3 text-gray-800 mb-8 flex-grow">
+                            <li class="flex items-center">
+                                <svg class="w-5 h-5 text-black mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                                Unlimited closet items
+                            </li>
+                            <li class="flex items-center">
+                                <svg class="w-5 h-5 text-black mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                                ✨ AI Closet Scanning
+                            </li>
+                            <li class="flex items-center">
+                                <svg class="w-5 h-5 text-black mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                                ✨ AI 'Find Similar' Outfits
+                            </li>
+                            <li class="flex items-center">
+                                <svg class="w-5 h-5 text-black mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                                ✨ Personalized Shopping Advice
+                            </li>
+                            <li class="flex items-center">
+                                <svg class="w-5 h-5 text-black mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                                Endless Outfit Swiping (No Repeats)
+                            </li>
+                            <li class="flex items-center">
+                                <svg class="w-5 h-5 text-black mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                                Add Accessories to Closet
+                            </li>
+                        </ul>
+                        <button type="button" class="nav-link w-full mt-auto py-2 px-4 border border-transparent rounded-full shadow-sm text-sm font-medium text-yellow-500 bg-black hover:bg-gray-800" data-page="6">
+                            Proceed to Checkout (Mock)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- === PAGE 6: CHECKOUT === -->
+            <div id="page-6" class="page-content page-hidden max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <h2 class="text-3xl font-bold text-white mb-8">Secure Checkout</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <!-- Left: Payment Method Tabs -->
+                    <div class="md:col-span-1">
+                        <nav class="flex flex-col space-y-2">
+                            <button type="button" id="upi-tab-btn" class="payment-tab-btn flex items-center p-3 rounded-lg bg-gray-700 border-2 border-yellow-400 text-white">
+                                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H7a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
+                                <span>UPI</span>
+                            </button>
+                            <button type="button" id="card-tab-btn" class="payment-tab-btn flex items-center p-3 rounded-lg bg-gray-800 border-2 border-transparent text-gray-400 hover:bg-gray-700 hover:text-white">
+                                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H7a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
+                                <span>Credit/Debit Card</span>
+                            </button>
+                        </nav>
+                    </div>
+                    <!-- Right: Payment Forms -->
+                    <div class="md:col-span-2 bg-gray-800 rounded-xl shadow-2xl p-6">
+                        <!-- UPI Form -->
+                        <div id="upi-payment-form" class="payment-form-content space-y-4">
+                            <h3 class="text-xl font-semibold text-white">Pay with UPI</h3>
+                            <p class="text-sm text-gray-400">Enter your UPI ID to receive a payment request.</p>
+                            <div>
+                                <label for="upi-id" class="block text-sm font-medium text-gray-300">UPI ID</label>
+                                <input type="text" name="upi-id" id="upi-id" placeholder="yourname@bank" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-yellow-400 focus:border-yellow-400 sm:text-sm">
+                            </div>
+                        </div>
+                        <!-- Card Form -->
+                        <div id="card-payment-form" class="payment-form-content page-hidden space-y-4">
+                            <h3 class="text-xl font-semibold text-white">Pay with Card</h3>
+                            <div>
+                                <label for="card-number" class="block text-sm font-medium text-gray-300">Card Number</label>
+                                <input type="text" name="card-number" id="card-number" placeholder="0000 0000 0000 0000" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-yellow-400 focus:border-yellow-400 sm:text-sm">
+                            </div>
+                            <div class="flex space-x-4">
+                                <div class="flex-1">
+                                    <label for="card-expiry" class="block text-sm font-medium text-gray-300">Expiry (MM/YY)</label>
+                                    <input type="text" name="card-expiry" id="card-expiry" placeholder="MM/YY" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-yellow-400 focus:border-yellow-400 sm:text-sm">
+                                </div>
+                                <div class="flex-1">
+                                    <label for="card-cvc" class="block text-sm font-medium text-gray-300">CVV</label>
+                                    <input type="text" name="card-cvc" id="card-cvc" placeholder="CVV" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-yellow-400 focus:border-yellow-400 sm:text-sm">
+                                </div>
+                            </div>
+                            <div>
+                                <label for="card-name" class="block text-sm font-medium text-gray-300">Name on Card</label>
+                                <input type="text" name="card-name" id="card-name" placeholder="Full Name" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-yellow-400 focus:border-yellow-400 sm:text-sm">
+                            </div>
+                        </div>
+
+                        <!-- Summary and Pay Button -->
+                        <div class="border-t border-gray-700 mt-6 pt-6">
+                            <div class="flex justify-between items-center text-gray-300">
+                                <span>Premium Subscription (Monthly)</span>
+                                <span class="font-semibold text-white">₹100.00</span>
+                            </div>
+                            <div class="flex justify-between items-center text-lg font-bold text-white mt-2">
+                                <span>Total to Pay</span>
+                                <span>₹100.00</span>
+                            </div>
+                            <button type="button" id="complete-purchase-btn" class="w-full flex justify-center mt-6 py-3 px-4 border border-transparent rounded-full shadow-sm text-lg font-medium text-black bg-yellow-400 hover:bg-yellow-300">
+                                Complete Purchase (Mock)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+        
+        <!-- Footer -->
+        <footer class="bg-black/30 border-t border-gray-700 mt-16">
+            <div class="max-w-6xl mx-auto py-12 px-4 sm:px-6 lg:px-8 text-center">
+                <p class="text-gray-500">&copy; 2024 ClosetX. A mock e-commerce site for a class project by Soven Akhauri.</p>
+            </div>
+        </footer>
+
+    </div> <!-- End of main-app-container -->
+
+    <!-- === NEW: PAGE 7: MOCK RAZORPAY CHECKOUT === -->
+    <div id="page-7" class="page-content page-hidden fixed inset-0 z-50 bg-white text-gray-900 flex items-center justify-center">
+        <div class="w-full max-w-md p-8">
+            <!-- State 1: Loader -->
+            <div id="razorpay-loader" class="text-center">
+                <div class="razorpay-loader mx-auto"></div>
+                <p class="mt-4 text-gray-600 font-medium">Processing payment...</p>
+                <!-- Styled text logo -->
+                <div class="mx-auto mt-6 opacity-80 text-3xl font-bold text-blue-600" style="font-family: sans-serif;">Razorpay</div>
+            </div>
+
+            <!-- State 2: OTP Form -->
+            <div id="razorpay-otp-form" class="page-hidden">
+                <!-- Styled text logo -->
+                <div class="mx-auto mb-8 opacity-80 text-center text-3xl font-bold text-blue-600" style="font-family: sans-serif;">Razorpay</div>
+                <h2 class="text-2xl font-bold text-center mb-2">Complete Secure Payment</h2>
+                <p class="text-center text-gray-600 mb-6">Enter OTP sent to your mock bank.</p>
+                <form id="otp-form">
+                    <div class="flex justify-center space-x-2 mb-6">
+                        <input type="text" maxlength="1" class="w-12 h-12 text-center text-2xl font-medium border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        <input type="text" maxlength="1" class="w-12 h-12 text-center text-2xl font-medium border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        <input type="text" maxlength="1" class="w-12 h-12 text-center text-2xl font-medium border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        <input type="text" maxlength="1" class="w-12 h-12 text-center text-2xl font-medium border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                    </div>
+                    <button type="button" id="submit-otp-btn" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-lg font-medium text-white bg-blue-600 hover:bg-blue-700">
+                        Submit OTP
+                    </button>
+                </form>
+            </div>
+
+            <!-- State 3: Payment Success -->
+            <div id="razorpay-success" class="page-hidden text-center">
+                <div class="checkmark-circle mx-auto"></div>
+                <h2 class="text-2xl font-bold mt-6 mb-2">Payment Successful!</h2>
+                <p class="text-gray-600">Redirecting to your premium dashboard...</p>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- AI Advisor Modal -->
+    <div id="ai-advisor-modal" class="modal page-hidden fixed z-50 inset-0 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+            <!-- Background overlay -->
+            <div id="ai-advisor-modal-bg" class="fixed inset-0 bg-gray-900 bg-opacity-75 transition-opacity" aria-hidden="true"></div>
+            
+            <!-- Modal panel -->
+            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+            <div class="modal-content inline-block align-bottom bg-gray-800 rounded-xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                <div class="bg-gray-800 px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-yellow-400 sm:mx-0 sm:h-10 sm:w-10">
+                            <!-- Heroicon: light-bulb -->
+                            <svg class="h-6 w-6 text-black" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707.707M12 21v-1m0-8a4 4 0 00-4 4h8a4 4 0 00-4-4z" />
+                            </svg>
+                        </div>
+                        <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                            <h3 class="text-lg leading-6 font-medium text-white" id="modal-title">Your AI Shopping Advisor</h3>
+                            <div class="mt-4">
+                                <p id="ai-advisor-response" class="text-sm text-gray-300">
+                                    <!-- Hardcoded content will be injected here -->
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-gray-800 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                    <button type="button" id="ai-advisor-close-btn" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-yellow-400 text-base font-medium text-black hover:bg-yellow-300 sm:ml-3 sm:w-auto sm:text-sm">
+                        Got it, thanks!
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // === STATE ===
+            let isPremiumUser = false; // This controls the paywall
+            let activePage = '1';
+            // New swiping logic: Master list and active deck
+            let allOutfitCards = [
+                { id: 1, name: 'Casual Weekend', desc: 'Denim jacket, white tee, and black jeans. A timeless combo.' },
+                { id: 2, name: 'Street Smart', desc: 'Hoodie, cargo pants, and high-top sneakers. Effortless cool.' },
+                { id: 3, name: 'Date Night', desc: 'Crisp button-down shirt, dark chinos, and leather loafers.' },
+                { id: 4, name: 'Office Ready', desc: 'Blazer, polo shirt, and tailored trousers. Professional yet stylish.' },
+                { id: 5, name: 'Summer Vibe', desc: 'Linen shirt, shorts, and espadrilles. Stay cool.' },
+                { id: 6, name: 'Monochrome', desc: 'All black. T-shirt, jeans, and boots. Simple.' },
+                { id: 7, name: 'Preppy Look', desc: 'Sweater vest over an oxford shirt, with corduroys.' },
+                { id: 8, name: 'Athleisure', desc: 'Track jacket, joggers, and clean running shoes.' },
+                { id: 9, name: 'Smart Casual', desc: 'Unstructured blazer, crewneck sweater, and dark wash jeans.' },
+                { id: 10, name: 'Minimalist', desc: 'Oversized neutral-tone shirt, wide-leg trousers.' },
+                { id: 11, name: 'Skater Style', desc: 'Graphic tee, baggy jeans, and classic Vans.' },
+                { id: 12, name: 'Boho', desc: 'Patterned shirt, distressed jeans, and suede boots.' },
+                { id: 13, name: 'Workwear', desc: 'Canvas jacket, heavy-duty twill pants, and work boots.' },
+                { id: 14, name: 'Ivy League', desc: 'Rugby shirt, khaki shorts, and boat shoes.' },
+                { id: 15, name: 'Rocker Chic', desc: 'Leather jacket, band tee, and ripped skinny jeans.' },
+            ];
+            let currentOutfitCards = []; // This is the active swiping deck
+
+            // === SELECTORS ===
+            const allPages = document.querySelectorAll('.page-content');
+            const allNavLinks = document.querySelectorAll('.nav-link');
+            const mobileMenu = document.getElementById('mobile-menu');
+            const mobileMenuBtn = document.getElementById('mobile-menu-button');
+            const menuIconOpen = document.getElementById('menu-icon-open');
+            const menuIconClosed = document.getElementById('menu-icon-closed');
+            
+            // Page 2
+            const addClosetItemForm = document.getElementById('add-closet-item-form');
+            const closetGrid = document.getElementById('closet-grid');
+            const aiAnalyzeBtn = document.getElementById('ai-analyze-btn');
+            const aiAnalyzePaywall = document.getElementById('ai-analyze-paywall');
+            const closetItemName = document.getElementById('closet-item-name');
+            const closetItemBrand = document.getElementById('closet-item-brand');
+            const closetItemDesc = document.getElementById('closet-item-desc');
+            const closetItemType = document.getElementById('closet-item-type'); // NEW
+            const accessoryPaywallMsg = document.getElementById('accessory-paywall-msg'); // NEW
+            const addItemSubmitBtn = document.getElementById('add-item-submit-btn'); // NEW
+
+            // Page 3
+            const swiperStack = document.getElementById('swiper-stack');
+            const likeBtn = document.getElementById('like-btn');
+            const nopeBtn = document.getElementById('nope-btn');
+            const swiperToast = document.getElementById('swiper-toast'); // NEW
+
+            // Page 4
+            const aiAdvisorBtn = document.getElementById('ai-advisor-btn');
+            const aiAdvisorPaywall = document.getElementById('ai-advisor-paywall');
+            const aiAdvisorModal = document.getElementById('ai-advisor-modal');
+            const aiAdvisorModalBg = document.getElementById('ai-advisor-modal-bg');
+            const aiAdvisorCloseBtn = document.getElementById('ai-advisor-close-btn');
+            const aiAdvisorResponse = document.getElementById('ai-advisor-response');
+            const distanceSlider = document.getElementById('distance-slider'); // NEW
+            const distanceLabel = document.getElementById('distance-label'); // NEW
+            const recommendationsGrid = document.getElementById('recommendations-grid'); // NEW
+            
+            // Page 6
+            const upiTabBtn = document.getElementById('upi-tab-btn');
+            const cardTabBtn = document.getElementById('card-tab-btn');
+            const upiPaymentForm = document.getElementById('upi-payment-form');
+            const cardPaymentForm = document.getElementById('card-payment-form');
+            const completePurchaseBtn = document.getElementById('complete-purchase-btn');
+
+            // Page 7
+            const razorpayPage = document.getElementById('page-7');
+            const mainAppContainer = document.getElementById('main-app-container');
+            const razorpayLoader = document.getElementById('razorpay-loader');
+            const razorpayOtpForm = document.getElementById('razorpay-otp-form');
+            const razorpaySuccess = document.getElementById('razorpay-success');
+            const submitOtpBtn = document.getElementById('submit-otp-btn');
+
+            // === FUNCTIONS ===
+
+            // --- Navigation ---
+            function showPage(pageId) {
+                if (!pageId) return;
+                allPages.forEach(page => {
+                    page.classList.add('page-hidden');
+                });
+                
+                const pageToShow = document.getElementById(`page-${pageId}`);
+                if (pageToShow) {
+                    pageToShow.classList.remove('page-hidden');
+                    activePage = pageId;
+                    window.scrollTo(0, 0);
+                }
+
+                // IMPORTANT: Load cards *after* showing the page
+                if (pageId === '3') {
+                    loadCards();
+                }
+                
+                // Hide mobile menu after navigation
+                if (mobileMenu && !mobileMenu.classList.contains('page-hidden')) {
+                    mobileMenu.classList.add('page-hidden');
+                    menuIconOpen.classList.add('hidden');
+                    menuIconClosed.classList.remove('hidden');
+                    mobileMenuBtn.setAttribute('aria-expanded', 'false');
+                }
+                updatePremiumFeatures();
+            }
+
+            // --- Paywall & UI Updates ---
+            function updatePremiumFeatures() {
+                const paywallOverlays = document.querySelectorAll('.paywall-overlay');
+                
+                if (isPremiumUser) {
+                    paywallOverlays.forEach(overlay => overlay.classList.add('page-hidden'));
+                    // Enable buttons
+                    if (aiAnalyzeBtn) aiAnalyzeBtn.disabled = false;
+                    if (aiAdvisorBtn) aiAdvisorBtn.disabled = false;
+                    if (addItemSubmitBtn) addItemSubmitBtn.disabled = false; // Enable add button
+                    if (distanceSlider) distanceSlider.disabled = false; // NEW
+                    if (accessoryPaywallMsg) accessoryPaywallMsg.classList.add('page-hidden'); // Hide accessory msg
+
+                    // Maybe update "Premium" nav link to "Account"
+                    const premiumNavLinks = document.querySelectorAll('.nav-link[data-page="5"]');
+                    premiumNavLinks.forEach(link => {
+                        link.textContent = 'Subscribed';
+                        link.classList.remove('text-yellow-400', 'hover:border-yellow-300', 'hover:text-yellow-300');
+                        link.classList.add('text-green-400', 'hover:text-green-300');
+                    });
+                } else {
+                    paywallOverlays.forEach(overlay => overlay.classList.remove('page-hidden'));
+                    // Disable buttons
+                    if (aiAnalyzeBtn) aiAnalyzeBtn.disabled = true;
+                    if (aiAdvisorBtn) aiAdvisorBtn.disabled = true;
+                    if (distanceSlider) distanceSlider.disabled = true; // NEW
+                    // Check accessory dropdown
+                    checkAccessoryPaywall();
+                }
+            }
+
+            // --- Page 2: My Closet ---
+            function checkAccessoryPaywall() {
+                if (!closetItemType || !addItemSubmitBtn || !accessoryPaywallMsg) return;
+                
+                if (isPremiumUser) {
+                    addItemSubmitBtn.disabled = false;
+                    accessoryPaywallMsg.classList.add('page-hidden');
+                    return;
+                }
+                
+                if (closetItemType.value === 'accessory') {
+                    addItemSubmitBtn.disabled = true;
+                    accessoryPaywallMsg.classList.remove('page-hidden');
+                } else {
+                    addItemSubmitBtn.disabled = false;
+                    accessoryPaywallMsg.classList.add('page-hidden');
+                }
+            }
+
+            function handleClosetFormSubmit(e) {
+                e.preventDefault(); // <-- THIS IS THE BUG FIX
+                
+                const name = closetItemName.value;
+                const brand = closetItemBrand.value;
+                
+                if (!name || !brand) {
+                    // Replaced alert with a more graceful UI feedback
+                    const submitBtn = e.target.querySelector('button[type="submit"]');
+                    const originalText = submitBtn.textContent;
+                    submitBtn.textContent = 'Please fill in Name and Brand';
+                    submitBtn.classList.add('bg-red-500', 'text-white');
+                    setTimeout(() => {
+                        submitBtn.textContent = originalText;
+                        submitBtn.classList.remove('bg-red-500', 'text-white');
+                    }, 2000);
+                    return;
+                }
+                
+                const newItemHTML = `
+                    <div class="bg-gray-800 rounded-xl shadow-lg overflow-hidden flex flex-col">
+                        <div class="w-full h-40 bg-gray-700 flex items-center justify-center text-gray-500">
+                            <svg class="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        </div>
+                        <div class="p-3">
+                            <h5 class="text-sm font-bold text-white truncate">${name}</h5>
+                            <p class="text-xs text-gray-400">${brand}</p>
+                        </div>
+                    </div>
+                `;
+                
+                closetGrid.insertAdjacentHTML('beforeend', newItemHTML);
+                
+                // Clear form
+                addClosetItemForm.reset();
+                checkAccessoryPaywall(); // Reset paywall state
+            }
+
+            function handleAiAnalyze() {
+                // No premium check needed, button is disabled if not premium
+                
+                const btn = aiAnalyzeBtn;
+                const originalText = btn.innerHTML;
+                btn.innerHTML = `
+                    <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Analyzing...
+                `;
+                btn.disabled = true;
+                
+                // Hardcoded response
+                const hardcodedResponse = {
+                    name: "Blue Denim Jacket",
+                    brand: "Levi's",
+                    desc: "Classic trucker style denim jacket, light wash."
+                };
+
+                // Simulate API call delay
+                setTimeout(() => {
+                    if (closetItemName) closetItemName.value = hardcodedResponse.name;
+                    if (closetItemBrand) closetItemBrand.value = hardcodedResponse.brand;
+                    if (closetItemDesc) closetItemDesc.value = hardcodedResponse.desc;
+                    
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }, 1500);
+            }
+
+            // --- Page 3: Get Outfits (Swiper) ---
+            function createCard(outfit) {
+                const card = document.createElement('div');
+                card.className = 'swiper-card absolute w-full h-full max-w-sm bg-gray-800 rounded-xl shadow-2xl p-6 flex flex-col justify-end overflow-hidden border-4 border-transparent';
+                card.dataset.id = outfit.id;
+                
+                // Mock background
+                card.innerHTML = `
+                    <div class="absolute inset-0 bg-gray-700 flex items-center justify-center text-gray-500 opacity-50">
+                        <svg class="w-40 h-40" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    </div>
+                    
+                    <!-- NEW: Find Similar Button (Premium) -->
+                    <div class="absolute top-4 right-4 z-20">
+                        <button type="button" class="find-similar-btn w-10 h-10 rounded-full bg-gray-900/50 text-yellow-400 flex items-center justify-center backdrop-blur-sm transition hover:bg-gray-900/75" data-outfit-id="${outfit.id}">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M10 3.5a1.5 1.5 0 011.06.44l3.5 3.5a1.5 1.5 0 010 2.12l-3.5 3.5a1.5 1.5 0 01-2.12 0l-3.5-3.5a1.5 1.5 0 010-2.12l3.5-3.5A1.5 1.5 0 0110 3.5zm-5.5 5.5a1.5 1.5 0 010-2.12l3.5-3.5A1.5 1.5 0 019.06 3H5.5A2.5 2.5 0 003 5.5v3.5c0 .95.53 1.79 1.3 2.16l-1.9 1.9A1.5 1.5 0 003.5 18H7a1.5 1.5 0 001.06-.44l-3.5-3.5A1.5 1.5 0 014.5 12.5v-2zM12.5 4.5a1.5 1.5 0 012.12 0l3.5 3.5a1.5 1.5 0 010 2.12l-3.5 3.5a1.5 1.5 0 01-2.12 0l-3.5-3.5a1.5 1.5 0 010-2.12l3.5-3.5zM10.94 17a1.5 1.5 0 01-1.06.44H14.5a2.5 2.5 0 002.5-2.5V11c0-.95-.53-1.79-1.3-2.16l1.9-1.9A1.5 1.5 0 0016.5 2H13a1.5 1.5 0 00-1.06.44l3.5 3.5a1.5 1.5 0 010 2.12l-3.5 3.5z"></path></svg>
+                        </button>
+                        <!-- Paywall for Find Similar -->
+                        <div class="paywall-overlay nav-link absolute inset-0 bg-black/70 rounded-full flex items-center justify-center cursor-pointer" data-page="5" style="z-index: 21;">
+                            <svg class="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clip-rule="evenodd"></path></svg>
+                        </div>
+                    </div>
+
+                    <div class="relative z-10">
+                        <h3 class="text-3xl font-bold text-white">${outfit.name}</h3>
+                        <p class="text-gray-300 mt-2">${outfit.desc}</p>
+                    </div>
+                `;
+                // Re-apply paywall state
+                if (isPremiumUser) {
+                    card.querySelector('.paywall-overlay').classList.add('page-hidden');
+                }
+                return card;
+            }
+
+            function loadCards() {
+                if (!swiperStack) return; // Exit if swiper stack not on page
+                
+                // Populate current deck from master list if it's empty
+                if (currentOutfitCards.length === 0) {
+                    currentOutfitCards = [...allOutfitCards].reverse(); // Copy and reverse master list
+                }
+                
+                swiperStack.innerHTML = ''; // Clear stack
+                
+                const cardsToLoad = currentOutfitCards.slice(-3); // Get top 3 cards from end of array
+                
+                if (cardsToLoad.length === 0) {
+                    // Show "No more cards" message
+                    swiperStack.innerHTML = `
+                        <div class="swiper-card absolute w-full h-full max-w-sm bg-gray-800 rounded-xl shadow-2xl p-6 flex flex-col justify-center items-center overflow-hidden border-4 border-transparent text-center">
+                            <h3 class="text-2xl font-bold text-white">All Swiped!</h3>
+                            <p class="text-gray-300 mt-2">You've seen all the outfits${isPremiumUser ? '.' : ' in the free stack.'}</p>
+                            ${!isPremiumUser ? '<button type="button" class="nav-link mt-4 px-4 py-2 bg-yellow-400 text-black font-semibold rounded-full" data-page="5">Upgrade for Endless Fits</button>' : ''}
+                        </div>
+                    `;
+                    // Add listener to the upgrade button if it exists
+                    const upgradeBtn = swiperStack.querySelector('.nav-link');
+                    if (upgradeBtn) {
+                        upgradeBtn.addEventListener('click', (e) => {
+                            e.preventDefault();
+                            showPage(e.currentTarget.dataset.page);
+                        });
+                    }
+                    return;
+                }
+                
+                cardsToLoad.forEach((outfit, index) => {
+                    const card = createCard(outfit);
+                    card.style.zIndex = 10 - (cardsToLoad.length - 1 - index);
+                    card.style.transform = `translateY(${(cardsToLoad.length - 1 - index) * -10}px) scale(${1 - (cardsToLoad.length - 1 - index) * 0.05})`;
+                    card.style.opacity = index === 0 ? 0.8 : (index === 1 ? 0.9 : 1); // Adjust opacity
+                    swiperStack.appendChild(card);
+                });
+                
+                if (swiperStack.children.length > 0) {
+                    addCardListeners(swiperStack.children[swiperStack.children.length - 1]);
+                }
+            }
+            
+            let isDragging = false;
+            let startX = 0, startY = 0;
+            let currentX = 0, currentY = 0;
+            let targetCard = null;
+
+            function addCardListeners(card) {
+                if (!card) return;
+                card.addEventListener('pointerdown', onDragStart);
+            }
+            
+            function onDragStart(e) {
+                // Ignore clicks on the "Find Similar" button
+                if (e.target.closest('.find-similar-btn') || e.target.closest('.paywall-overlay')) {
+                    return;
+                }
+                
+                targetCard = e.currentTarget;
+                startX = e.clientX;
+                startY = e.clientY;
+                isDragging = true;
+                targetCard.classList.add('dragging');
+                targetCard.setPointerCapture(e.pointerId); // Capture pointer
+                
+                document.addEventListener('pointermove', onDragMove);
+                document.addEventListener('pointerup', onDragEnd);
+                document.addEventListener('pointercancel', onDragEnd);
+            }
+            
+            function onDragMove(e) {
+                if (!isDragging || !targetCard) return;
+                currentX = e.clientX - startX;
+                currentY = e.clientY - startY;
+                
+                const rotate = currentX * 0.1; // Rotation based on horizontal move
+                targetCard.style.transform = `translate(${currentX}px, ${currentY}px) rotate(${rotate}deg)`;
+                
+                // Update border feedback
+                if (currentX > 50) {
+                    targetCard.classList.add('swiper-card-like');
+                    targetCard.classList.remove('swiper-card-nope');
+                } else if (currentX < -50) {
+                    targetCard.classList.add('swiper-card-nope');
+                    targetCard.classList.remove('swiper-card-like');
+                } else {
+                    targetCard.classList.remove('swiper-card-like', 'swiper-card-nope');
+                }
+            }
+
+            function onDragEnd(e) {
+                if (!isDragging || !targetCard) return;
+                isDragging = false;
+                try {
+                    targetCard.releasePointerCapture(e.pointerId); // Release pointer
+                } catch (err) {
+                    // Suppress errors if pointer capture was already lost
+                }
+                
+                const decisionThreshold = 100;
+                if (currentX > decisionThreshold) {
+                    swipeCard('like');
+                } else if (currentX < -decisionThreshold) {
+                    swipeCard('nope');
+                } else {
+                    // Reset card
+                    targetCard.style.transform = `translateY(0px) scale(1)`;
+                    targetCard.classList.remove('swiper-card-like', 'swiper-card-nope');
+                }
+
+                targetCard.classList.remove('dragging');
+                targetCard = null;
+                currentX = 0;
+                currentY = 0;
+                
+                document.removeEventListener('pointermove', onDragMove);
+                document.removeEventListener('pointerup', onDragEnd);
+                document.removeEventListener('pointercancel', onDragEnd);
+            }
+
+            function swipeCard(direction) {
+                const topCard = swiperStack.children[swiperStack.children.length - 1];
+                if (!topCard || !topCard.dataset.id) return; // Exit if no card
+
+                // Remove card from array
+                const swipedCard = currentOutfitCards.pop();
+                
+                // Free user logic: re-add "nope" cards to the *beginning* of the master list to reappear
+                if (direction === 'nope' && !isPremiumUser) {
+                    // Find the full card object from the master list (or the swiped one)
+                    const cardToReAdd = allOutfitCards.find(c => c.id === swipedCard.id) || swipedCard;
+                    // Add to the *beginning* of the master list (so it reappears later)
+                    allOutfitCards.unshift(cardToReAdd);
+                }
+                
+                // Premium user: "nope" cards are just gone from the current session.
+                // "Like" cards are gone for both.
+
+                // Animate swipe
+                const xTranslate = direction === 'like' ? 500 : -500;
+                const rotate = direction === 'like' ? 20 : -20;
+                topCard.style.transform = `translate(${xTranslate}px, 0px) rotate(${rotate}deg)`;
+                topCard.style.opacity = 0;
+                
+                setTimeout(() => {
+                    topCard.remove();
+
+                    // Logic to add new cards to the stack
+                    // This logic ensures we're only pulling from the *remaining* master list
+                    
+                    // Find the next card from the master list that isn't already in our active deck
+                    let nextCardFromMaster;
+                    if(isPremiumUser) {
+                         // Premium: find a card that isn't in the current deck at all
+                         nextCardFromMaster = allOutfitCards.find(masterCard => 
+                            !currentOutfitCards.some(currentCard => currentCard.id === masterCard.id)
+                         );
+                         if (nextCardFromMaster) {
+                             // Remove from master list to prevent repeats
+                            allOutfitCards = allOutfitCards.filter(card => card.id !== nextCardFromMaster.id);
+                         }
+                    } else {
+                        // Free: just cycle from the master list
+                        nextCardFromMaster = allOutfitCards.shift(); // Get from beginning
+                        if(nextCardFromMaster) {
+                            allOutfitCards.push(nextCardFromMaster); // Add to end to cycle
+                        }
+                    }
+
+                    // Add the new card to the *bottom* of the active deck
+                    if (nextCardFromMaster && currentOutfitCards.length < 3) {
+                        currentOutfitCards.unshift(nextCardFromMaster);
+                    }
+                    
+                    // Now, re-render the visual stack from the current deck
+                    loadCards();
+
+                }, 300); // Wait for animation to finish
+            }
+
+            // NEW: Handle "Find Similar"
+            function handleFindSimilar(outfitId) {
+                showToast('✨ AI is finding similar styles...');
+                
+                // Hardcoded response:
+                const similarOutfits = [
+                    { id: 101, name: 'Comfy Casual', desc: 'Fleece-lined flannel, joggers, and slip-on shoes.' },
+                    { id: 102, name: 'Coffee Run', desc: 'Oversized crewneck, jean shorts, and a baseball cap.' },
+                    { id: 103, name: 'Park Stroll', desc: 'Lightweight zip-up, basic tee, and comfortable shorts.' },
+                ].reverse(); // Reverse so they load correctly
+                
+                // Simulate API call
+                setTimeout(() => {
+                    // Replace the current deck with the new "similar" outfits
+                    currentOutfitCards = [...similarOutfits];
+                    // And remove them from the master list so they don't appear in normal rotation
+                    allOutfitCards = allOutfitCards.filter(card => 
+                        !similarOutfits.some(similarCard => similarCard.id === card.id)
+                    );
+                    
+                    loadCards(); // Reload the stack with the new cards
+                }, 1500);
+            }
+
+            // NEW: Show toast message
+            function showToast(message) {
+                if (!swiperToast) return;
+                swiperToast.textContent = message;
+                swiperToast.classList.remove('page-hidden');
+                setTimeout(() => {
+                    swiperToast.classList.add('page-hidden');
+                }, 2000);
+            }
+
+            // --- Page 4: AI Advisor Modal ---
+            function openAiAdvisorModal() {
+                // No premium check needed
+                
+                aiAdvisorResponse.innerHTML = `
+                    <div class="animate-pulse space-y-2">
+                        <div class="h-4 bg-gray-700 rounded w-3/4"></div>
+                        <div class="h-4 bg-gray-700 rounded w-full"></div>
+                        <div class="h-4 bg-gray-700 rounded w-5/6"></div>
+                    </div>
+                `;
+                aiAdvisorModal.classList.remove('page-hidden');
+                
+                // Hardcoded response
+                const hardcodedResponse = "Based on your closet and the styles you've liked, I recommend focusing on earthy tones. You have a good base of neutrals (black, white, denim), but adding an olive green shirt or a pair of tan chinos would really expand your outfit options. Look for items in stores like Uniqlo or online at Comet, as they match the minimalist, clean style you seem to prefer.";
+
+                // Simulate API call delay
+                setTimeout(() => {
+                    aiAdvisorResponse.innerHTML = hardcodedResponse;
+                }, 1500);
+            }
+            
+            function closeAiAdvisorModal() {
+                aiAdvisorModal.classList.add('page-hidden');
+            }
+            
+            // NEW: Page 4 Distance Slider
+            function handleDistanceChange() {
+                if (!distanceSlider || !distanceLabel || !recommendationsGrid) return;
+                
+                const value = distanceSlider.value;
+                distanceLabel.textContent = value == 10 ? "10km+" : `${value}km`;
+                
+                const maxDistance = parseInt(value, 10);
+                const recommendationCards = recommendationsGrid.querySelectorAll('.recommendation-card');
+                
+                recommendationCards.forEach(card => {
+                    const storeType = card.dataset.storeType;
+                    const distance = parseInt(card.dataset.distance, 10);
+                    
+                    if (storeType === 'online') {
+                        card.classList.remove('page-hidden'); // Always show online stores
+                    } else if (storeType === 'brick') {
+                        if (distance <= maxDistance) {
+                            card.classList.remove('page-hidden');
+                        } else {
+                            card.classList.add('page-hidden');
+                        }
+                    }
+                });
+            }
+
+            // --- Page 6: Checkout Tabs ---
+            function switchPaymentTab(tab) {
+                if (tab === 'upi') {
+                    upiTabBtn.classList.replace('bg-gray-800', 'bg-gray-700');
+                    upiTabBtn.classList.replace('text-gray-400', 'text-white');
+                    upiTabBtn.classList.replace('border-transparent', 'border-yellow-400');
+                    upiPaymentForm.classList.remove('page-hidden');
+                    
+                    cardTabBtn.classList.replace('bg-gray-700', 'bg-gray-800');
+                    cardTabBtn.classList.replace('text-white', 'text-gray-400');
+                    cardTabBtn.classList.replace('border-yellow-400', 'border-transparent');
+                    cardPaymentForm.classList.add('page-hidden');
+                } else if (tab === 'card') {
+                    cardTabBtn.classList.replace('bg-gray-800', 'bg-gray-700');
+                    cardTabBtn.classList.replace('text-gray-400', 'text-white');
+                    cardTabBtn.classList.replace('border-transparent', 'border-yellow-400');
+                    cardPaymentForm.classList.remove('page-hidden');
+                    
+                    upiTabBtn.classList.replace('bg-gray-700', 'bg-gray-800');
+                    upiTabBtn.classList.replace('text-white', 'text-gray-400');
+                    upiTabBtn.classList.replace('border-yellow-400', 'border-transparent');
+                    upiPaymentForm.classList.add('page-hidden');
+                }
+            }
+
+            // --- Page 7: Razorpay Flow ---
+            function startRazorpayFlow() {
+                // Hide main app, show Razorpay page
+                mainAppContainer.classList.add('page-hidden');
+                razorpayPage.classList.remove('page-hidden');
+                
+                // Show loader for 2.5s
+                razorpayLoader.classList.remove('page-hidden');
+                razorpayOtpForm.classList.add('page-hidden');
+                razorpaySuccess.classList.add('page-hidden');
+
+                setTimeout(() => {
+                    // Hide loader, show OTP form
+                    razorpayLoader.classList.add('page-hidden');
+                    razorpayOtpForm.classList.remove('page-hidden');
+                }, 2500);
+            }
+
+            function submitOtp() {
+                // Hide OTP, show success
+                razorpayOtpForm.classList.add('page-hidden');
+                razorpaySuccess.classList.remove('page-hidden');
+                
+                // After 2s, complete purchase
+                setTimeout(() => {
+                    isPremiumUser = true;
+                    // Hide Razorpay, show main app
+                    razorpayPage.classList.add('page-hidden');
+                    mainAppContainer.classList.remove('page-hidden');
+                    // Reset outfit decks for new premium status
+                    currentOutfitCards = []; // Empty the active deck
+                    allOutfitCards = allOutfitCards.filter(card => card.id < 100); // Reset master list, remove "similar"
+                    // Redirect to homepage
+                    showPage('1'); 
+                }, 2000);
+            }
+
+
+            // === EVENT LISTENERS ===
+            
+            // Navigation
+            allNavLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    showPage(e.currentTarget.dataset.page);
+                });
+            });
+
+            // Mobile Menu
+            if (mobileMenuBtn) {
+                mobileMenuBtn.addEventListener('click', () => {
+                    const isExpanded = mobileMenuBtn.getAttribute('aria-expanded') === 'true';
+                    mobileMenuBtn.setAttribute('aria-expanded', !isExpanded);
+                    mobileMenu.classList.toggle('page-hidden');
+                    menuIconOpen.classList.toggle('hidden');
+                    menuIconClosed.classList.toggle('hidden');
+                });
+            }
+
+            // Page 2: My Closet
+            if (addClosetItemForm) {
+                addClosetItemForm.addEventListener('submit', handleClosetFormSubmit);
+            }
+            if (aiAnalyzeBtn) {
+                aiAnalyzeBtn.addEventListener('click', handleAiAnalyze);
+            }
+            if (closetItemType) { // NEW
+                closetItemType.addEventListener('change', checkAccessoryPaywall);
+            }
+            
+            // Page 3: Get Outfits
+            if (likeBtn) {
+                likeBtn.addEventListener('click', () => swipeCard('like'));
+            }
+            if (nopeBtn) {
+                nopeBtn.addEventListener('click', () => swipeCard('nope'));
+            }
+            // Add listener for "Find Similar" buttons (uses event delegation)
+            if (swiperStack) {
+                swiperStack.addEventListener('click', (e) => {
+                    const findSimilarBtn = e.target.closest('.find-similar-btn');
+                    if (findSimilarBtn) {
+                        e.stopPropagation(); // Stop card from dragging
+                        if (isPremiumUser) {
+                            handleFindSimilar(findSimilarBtn.dataset.outfitId);
+                        } else {
+                            // The paywall overlay will handle the click
+                        }
+                    }
+                });
+            }
+
+            // Page 4: AI Advisor
+            if (aiAdvisorBtn) {
+                aiAdvisorBtn.addEventListener('click', openAiAdvisorModal);
+            }
+            if (aiAdvisorCloseBtn) {
+                aiAdvisorCloseBtn.addEventListener('click', closeAiAdvisorModal);
+            }
+            if (aiAdvisorModalBg) {
+                aiAdvisorModalBg.addEventListener('click', closeAiAdvisorModal);
+            }
+            if (distanceSlider) { // NEW
+                distanceSlider.addEventListener('input', handleDistanceChange);
+            }
+
+            // Page 6: Checkout
+            if (upiTabBtn) {
+                upiTabBtn.addEventListener('click', () => switchPaymentTab('upi'));
+            }
+            if (cardTabBtn) {
+                cardTabBtn.addEventListener('click', () => switchPaymentTab('card'));
+            }
+            if (completePurchaseBtn) {
+                completePurchaseBtn.addEventListener('click', startRazorpayFlow);
+            }
+
+            // Page 7: Razorpay
+            if (submitOtpBtn) {
+                submitOtpBtn.addEventListener('click', submitOtp);
+            }
+
+            // === INITIALIZATION ===
+            showPage('1'); // Show home page on load
+            // loadCards() is now called from within showPage()
+        });
+    </script>
+</body>
+</html>
+
+
